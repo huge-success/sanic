@@ -770,3 +770,32 @@ def test_report_exception_runs_task(app: Sanic):
     app.test_client.get("/")
 
     assert next(c) == 4
+
+
+@pytest.mark.asyncio
+async def test_finalize_does_not_duplicate_internal_signal(app):
+    @app.signal("foo.bar.baz")
+    async def handler(*_):
+        pass
+
+    app.signal_router.finalize()
+    count = len(app.signal_router.routes)
+    for _ in range(5):
+        app.signal_router.reset()
+        app.signal_router.finalize()
+        assert len(app.signal_router.routes) == count
+
+
+@pytest.mark.asyncio
+async def test_repeated_asgi_requests_keep_signal_routes_stable(app):
+    @app.get("/live")
+    async def live(request):
+        return empty()
+
+    _, response = await app.asgi_client.get("/live")
+    assert response.status == 204
+    count = len(app.signal_router.routes)
+    for _ in range(5):
+        _, response = await app.asgi_client.get("/live")
+        assert response.status == 204
+        assert len(app.signal_router.routes) == count

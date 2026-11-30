@@ -5,7 +5,6 @@ import os
 import socket
 import warnings
 
-from functools import partial
 from multiprocessing.connection import Connection
 from ssl import SSLContext
 from typing import Any
@@ -99,7 +98,7 @@ def worker_serve(
 
             # Run secondary servers
             apps = list(Sanic._app_registry.values())
-            app.before_server_start(partial(app._start_servers, apps=apps))
+            app._register_startup_listener(apps)
             for a in apps:
                 a.multiplexer = WorkerMultiplexer(
                     monitor_publisher, worker_state

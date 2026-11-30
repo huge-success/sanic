@@ -1270,7 +1270,7 @@ class StartupMixin(metaclass=SanicMeta):
             return
 
         primary_server_info = primary.state.server_info[0]
-        primary.before_server_start(partial(primary._start_servers, apps=apps))
+        primary._register_startup_listener(apps)
         kwargs = {
             k: v
             for k, v in primary_server_info.settings.items()
@@ -1314,6 +1314,20 @@ class StartupMixin(metaclass=SanicMeta):
 
             cls._cleanup_env_vars()
             cls._cleanup_apps()
+
+    def _register_startup_listener(self, apps: list[Sanic]) -> None:
+        if TYPE_CHECKING:
+            self = cast(Sanic, self)
+        for signal in self.signal_router.routes:
+            listener = getattr(signal.handler, "keywords", {}).get("listener")
+            if (
+                isinstance(listener, partial)
+                and listener.func == self._start_servers
+            ):
+                listener.keywords["apps"] = apps
+                return
+
+        self.before_server_start(partial(self._start_servers, apps=apps))
 
     async def _start_servers(
         self,
