@@ -1316,6 +1316,8 @@ class StartupMixin(metaclass=SanicMeta):
             cls._cleanup_apps()
 
     def _register_startup_listener(self, apps: list[Sanic]) -> None:
+        if TYPE_CHECKING:
+            self = cast(Sanic, self)
         for signal in self.signal_router.routes:
             listener = getattr(signal.handler, "keywords", {}).get("listener")
             if (
