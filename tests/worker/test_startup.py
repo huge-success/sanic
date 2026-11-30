@@ -42,3 +42,32 @@ def test_set_startup_catch():
     with pytest.raises(RuntimeError, match=message):
         Sanic._set_startup_method()
     Sanic.test_mode = True
+
+
+def test_startup_listener_registration_is_idempotent(app):
+    app._register_startup_listener([app])
+    count = len(app.signal_router.routes)
+    other = Sanic("secondary")
+    for _ in range(5):
+        app._register_startup_listener([app, other])
+        assert len(app.signal_router.routes) == count
+
+    handler = next(iter(app.signal_router.routes)).handler
+    listener = handler.keywords["listener"]
+    assert listener.keywords["apps"] == [app, other]
+
+
+def test_repeated_sync_requests_keep_signal_routes_stable(app):
+    from sanic import empty
+
+    @app.get("/live")
+    async def live(request):
+        return empty()
+
+    _, response = app.test_client.get("/live")
+    assert response.status == 204
+    count = len(app.signal_router.routes)
+    for _ in range(5):
+        _, response = app.test_client.get("/live")
+        assert response.status == 204
+        assert len(app.signal_router.routes) == count
