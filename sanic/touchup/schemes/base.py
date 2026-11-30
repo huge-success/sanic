@@ -24,8 +24,11 @@ class BaseScheme(ABC):
     @classmethod
     def build(cls, method, module_globals, app):
         raw_source = getsource(method)
-        src = dedent(raw_source)
-        node = parse(src)
+        try:
+            src = dedent(raw_source)
+            node = parse(src)
+        except SyntaxError:
+            return method
 
         for scheme in cls._registry:
             for visitor in scheme(app)():

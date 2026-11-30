@@ -76,3 +76,23 @@ async def test_skip_touchup_non_reserved(app, caplog, skip_it, result):
     except NotFound:
         not_found_exception = True
     assert not_found_exception is result
+
+
+async def test_multiline_method_source_can_skip_touchup(app):
+    from sanic import html
+    from sanic.touchup.schemes.base import BaseScheme
+
+    class Handler:
+        async def page(self, request):
+            return html("""<html>
+<body>Example</body>
+</html>
+""")
+
+    assert BaseScheme.build(Handler.page, globals(), app) is Handler.page
+    handler = Handler()
+    app.add_route(handler.page, "/multiline")
+    assert app._determine_error_format(handler.page) == ""
+    _, response = await app.asgi_client.get("/multiline")
+    assert response.status == 200
+    assert response.text == "<html>\n<body>Example</body>\n</html>\n"
