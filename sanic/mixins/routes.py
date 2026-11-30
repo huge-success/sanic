@@ -769,7 +769,7 @@ class RouteMixin(BaseMixin, metaclass=SanicMeta):
         )(handler)
 
     def _determine_error_format(self, handler) -> str:
-        with suppress(OSError, TypeError):
+        with suppress(OSError, TypeError, SyntaxError):
             src = dedent(getsource(handler))
             tree = parse(src)
             http_response_types = self._get_response_types(tree)
