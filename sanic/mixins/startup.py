@@ -1326,6 +1326,7 @@ class StartupMixin(metaclass=SanicMeta):
                 return
 
         self.before_server_start(partial(self._start_servers, apps=apps))
+
     async def _start_servers(
         self,
         primary: Sanic,

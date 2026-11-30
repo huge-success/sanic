@@ -796,4 +796,6 @@ async def test_repeated_asgi_requests_keep_signal_routes_stable(app):
     assert response.status == 204
     count = len(app.signal_router.routes)
     for _ in range(5):
-        _, 
+        _, response = await app.asgi_client.get("/live")
+        assert response.status == 204
+        assert len(app.signal_router.routes) == count
