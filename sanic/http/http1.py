@@ -18,6 +18,7 @@ from sanic.exceptions import (
     RequestCancelled,
     ServerError,
     ServiceUnavailable,
+    URITooLong,
 )
 from sanic.headers import format_http1_response
 from sanic.helpers import has_message_body
@@ -460,14 +461,27 @@ class Http(Stream, metaclass=TouchUpMeta):
         )
 
         # FIXME: Avoid this by refactoring error handling and response code
-        self.request = self.protocol.request_class(
-            url_bytes=url_bytes,
-            headers=Header({}),
-            version="1.1",
-            method="NONE",
-            transport=self.protocol.transport,
-            app=self.protocol.app,
-        )
+        try:
+            self.request = self.protocol.request_class(
+                url_bytes=url_bytes,
+                headers=Header({}),
+                version="1.1",
+                method="NONE",
+                transport=self.protocol.transport,
+                app=self.protocol.app,
+            )
+        except (BadRequest, URITooLong):
+            # The URL that failed to parse, and so brought error handling
+            # here, cannot be used for the error request either (for
+            # example a non-HTTP request-target like "sip:nm")
+            self.request = self.protocol.request_class(
+                url_bytes=b"*",
+                headers=Header({}),
+                version="1.1",
+                method="NONE",
+                transport=self.protocol.transport,
+                app=self.protocol.app,
+            )
         self.request.stream = self
 
     def log_response(self) -> None:
