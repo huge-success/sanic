@@ -281,14 +281,41 @@ class AcceptList(list):
         Returns:
             Match: A match object with the mime string and the MediaType object.
         """  # noqa: E501
-        a = sorted(
-            (-acc.q, i, j, mime, acc)
-            for j, acc in enumerate(self)
-            if accept_wildcards or not acc.has_wildcard
-            for i, mime in enumerate(mimes)
-            if acc.match(mime)
+        best: tuple[float, int, str, MediaType] | None = None
+        for i, mime in enumerate(mimes):
+            q, acc = self._match_quality(mime, accept_wildcards)
+            if acc is None or q <= 0:
+                continue
+            if best is None or (-q, i) < (best[0], best[1]):
+                best = (-q, i, mime, acc)
+        return Matched(*(best[-2:] if best else ("", None)))
+
+    def _match_quality(
+        self, mime: str, accept_wildcards: bool
+    ) -> tuple[float, MediaType | None]:
+        """Quality factor and header entry for an offered media type.
+
+        Per RFC 7231, s. 5.3.2, the quality factor of a media type is set by
+        the most specific media range matching it, so a low-q exact entry
+        takes precedence over a higher-q wildcard for that type. The header
+        entry reported is the highest-q match, as before.
+        """
+        matches = [
+            acc
+            for acc in self
+            if (accept_wildcards or not acc.has_wildcard) and acc.match(mime)
+        ]
+        if not matches:
+            return 0.0, None
+        most_specific = min(
+            matches,
+            key=lambda acc: (
+                acc.type == "*",
+                acc.subtype == "*",
+                -len([p for p in acc.params if p != "q"]),
+            ),
         )
-        return Matched(*(a[0][-2:] if a else ("", None)))
+        return most_specific.q, matches[0]
 
     def __str__(self):
         """Format as Accept header value (parsed, not original)."""
