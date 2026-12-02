@@ -467,3 +467,32 @@ def test_multiple_fields_accessor(app: Sanic):
         "/", headers=(("Example-Field", "Foo, Bar"), ("Example-Field", "Baz"))
     )
     assert response.json["field"] == "Foo, Bar,Baz"
+
+
+def test_accept_match_most_specific_sets_quality():
+    """RFC 7231 s. 5.3.2: the quality factor of an offered media type is
+    set by the most specific media range matching it, so a low-q exact
+    entry takes precedence over a higher-q wildcard for that type."""
+    a = headers.parse_accept("application/*;q=0.9, application/json;q=0.1")
+    # The client deprioritized JSON specifically, so XML is preferred
+    assert a.match("application/json", "application/xml") == "application/xml"
+    # Argument order does not override the quality factors
+    assert a.match("application/xml", "application/json") == "application/xml"
+    # With only the deprioritized type on offer, it is still matched
+    m = a.match("application/json")
+    assert m == "application/json"
+    assert m.header.q == 0.9  # reported entry is the highest-q match
+
+
+def test_accept_match_q_zero_not_acceptable():
+    """A media type whose most specific match has q=0 is not acceptable."""
+    a = headers.parse_accept("text/*;q=0.5, text/html;q=0")
+    assert a.match("text/html", "text/plain") == "text/plain"
+    assert not a.match("text/html")
+
+
+def test_accept_match_specific_params_set_quality():
+    """A media range with accept-params is more specific than one without."""
+    a = headers.parse_accept("text/html;q=0.9, text/html;level=1;q=0.1")
+    m = a.match("text/html;level=1")
+    assert m == "text/html;level=1"
