@@ -150,6 +150,17 @@ class Router(BaseRouter):
             route.extra.ident = ident
             route.extra.ignore_body = ignore_body
             route.extra.stream = stream
+            view_class = getattr(handler, "view_class", None)
+            if view_class is not None:
+                route.extra.stream_methods = frozenset(
+                    method
+                    for method in route.methods
+                    if stream
+                    or hasattr(
+                        getattr(view_class, method.lower(), None), "is_stream"
+                    )
+                )
+                route.extra.stream = bool(route.extra.stream_methods)
             route.extra.hosts = hosts
             route.extra.static = static
             route.extra.error_format = error_format

@@ -14,8 +14,8 @@ data = "abc" * 1_000_000
 
 def test_request_stream_method_view(app):
     class SimpleView(HTTPMethodView):
-        def get(self, request):
-            return text("OK")
+        def patch(self, request):
+            return text(request.body.decode())
 
         @stream_decorator
         async def post(self, request):
@@ -29,13 +29,32 @@ def test_request_stream_method_view(app):
 
     app.add_route(SimpleView.as_view(), "/method_view")
 
-    request, response = app.test_client.get("/method_view")
+    request, response = app.test_client.patch("/method_view", content=b"edit")
     assert response.status == 200
-    assert response.text == "OK"
+    assert response.text == "edit"
 
     request, response = app.test_client.post("/method_view", data=data)
     assert response.status == 200
     assert response.text == data
+
+
+@pytest.mark.asyncio
+async def test_stream_setting_is_local_to_view_route(app):
+    class UploadView(HTTPMethodView):
+        async def post(self, request):
+            if request.body:
+                return text("buffered:" + request.body.decode())
+            body = b"".join([chunk async for chunk in request.stream])
+            return text("streamed:" + body.decode())
+
+    view = UploadView.as_view()
+    app.add_route(view, "/stream", name="stream", stream=True)
+    app.add_route(view, "/buffer", name="buffer")
+
+    _, response = await app.asgi_client.post("/stream", content=b"data")
+    assert response.text == "streamed:data"
+    _, response = await app.asgi_client.post("/buffer", content=b"data")
+    assert response.text == "buffered:data"
 
 
 @pytest.mark.parametrize(

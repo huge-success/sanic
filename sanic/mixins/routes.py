@@ -198,7 +198,7 @@ class RouteMixin(BaseMixin, metaclass=SanicMeta):
                     f"in the {handler_name}() route?"
                 )
 
-            if not websocket and stream:
+            if not websocket and stream and not hasattr(handler, "view_class"):
                 handler.is_stream = stream
 
             if apply:
@@ -284,8 +284,6 @@ class RouteMixin(BaseMixin, metaclass=SanicMeta):
                 _handler = getattr(view_class, method.lower(), None)
                 if _handler:
                     methods.add(method)
-                    if hasattr(_handler, "is_stream"):
-                        stream = True
 
         if strict_slashes is None:
             strict_slashes = self.strict_slashes
