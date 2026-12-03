@@ -1336,7 +1336,9 @@ class Sanic(
                 and request.stream.request_body
                 and not route.extra.ignore_body
             ):
-                if hasattr(handler, "is_stream"):
+                if hasattr(handler, "is_stream") or request.method in getattr(
+                    route.extra, "stream_methods", ()
+                ):
                     # Streaming handler: lift the size limit
                     request.stream.request_max_size = float("inf")
                 else:
