@@ -483,7 +483,9 @@ def test_config_fallback_bad_value(app):
             "",
             "auto",
             "*/*,application/json;q=0.5",
-            "The client accepts */*, using 'json' from request.accept",
+            # json is listed at q=0.5 while */* defaults to q=1.0, so the
+            # higher-quality text/plain wins per RFC 7231 s. 5.3.2
+            "The client accepts */*, using 'text' from any",
         ),
         (
             "",
