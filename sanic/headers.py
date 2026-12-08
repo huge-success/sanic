@@ -307,12 +307,17 @@ class AcceptList(list):
         ]
         if not matches:
             return 0.0, None
+        # Only parameters present in the offered mime add specificity. An
+        # entry still matches when it carries params the offer lacks, but
+        # those params must not let it outrank a more preferred entry.
+        offered = MediaType._parse(mime)
+        offered_params = set(offered.params) if offered else set()
         most_specific = min(
             matches,
             key=lambda acc: (
                 acc.type == "*",
                 acc.subtype == "*",
-                -len([p for p in acc.params if p != "q"]),
+                -len([p for p in acc.params if p != "q" and p in offered_params]),
             ),
         )
         return most_specific.q, matches[0]

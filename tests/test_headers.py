@@ -496,3 +496,19 @@ def test_accept_match_specific_params_set_quality():
     a = headers.parse_accept("text/html;q=0.9, text/html;level=1;q=0.1")
     m = a.match("text/html;level=1")
     assert m == "text/html;level=1"
+
+
+def test_accept_match_foreign_params_do_not_add_specificity():
+    """Params absent from the offered mime must not add specificity.
+
+    An entry carrying params the offered type does not have still matches,
+    but it must not outrank a more preferred entry for the offer."""
+    a = headers.parse_accept(
+        "text/html;level=1;q=0.1, text/html;q=0.9, text/plain;q=0.5"
+    )
+    assert a.match("text/plain", "text/html") == "text/html"
+    # The param-carrying entry still wins when its param is offered
+    b = headers.parse_accept("text/html;q=0.9, text/html;level=1;q=0.1")
+    m = b.match("text/html;level=1")
+    assert m == "text/html;level=1"
+    assert m.header.q == 0.1
