@@ -4,7 +4,12 @@ from logging import INFO
 import pytest
 
 from sanic.compat import Header
-from sanic.response.convenience import guess_content_type, validate_file
+from sanic.response.convenience import (
+    file,
+    file_stream,
+    guess_content_type,
+    validate_file,
+)
 
 
 @pytest.mark.parametrize(
@@ -86,3 +91,26 @@ def test_guess_content_type_with_pathlib():
 
     result = guess_content_type(Path("test.html"))
     assert result == "text/html; charset=utf-8"
+
+
+@pytest.mark.parametrize(
+    "file_name,expected",
+    (
+        ("test.txt", "text/plain; charset=utf-8"),
+        ("test.html", "text/html; charset=utf-8"),
+        ("test.css", "text/css; charset=utf-8"),
+        ("test.js", "text/javascript; charset=utf-8"),
+        ("test.csv", "text/csv; charset=utf-8"),
+        ("test.png", "image/png"),
+        # Unknown extension falls back to text/plain with charset,
+        # same as file()
+        ("test.unknownxyz", "text/plain; charset=utf-8"),
+    ),
+)
+@pytest.mark.asyncio
+async def test_file_stream_content_type(tmp_path, file_name, expected):
+    """file_stream() adds charset for text types, same as file()."""
+    target = tmp_path / file_name
+    target.write_bytes(b"hello world")
+    assert (await file_stream(target)).content_type == expected
+    assert (await file(target)).content_type == expected

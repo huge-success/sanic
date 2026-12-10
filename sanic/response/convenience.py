@@ -364,7 +364,9 @@ async def file_stream(
             "Content-Disposition", f'attachment; filename="{filename}"'
         )
     filename = filename or path.split(location)[-1]
-    mime_type = mime_type or guess_type(filename)[0] or "text/plain"
+    mime_type = mime_type or guess_content_type(
+        filename, fallback="text/plain; charset=utf-8"
+    )
     if _range:
         start = _range.start
         end = _range.end
