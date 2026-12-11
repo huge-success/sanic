@@ -544,7 +544,7 @@ def parse_credentials(
     if not prefixes or not isinstance(prefixes, (list, tuple, set)):
         prefixes = ("Basic", "Bearer", "Token")
     if header is not None:
-        for prefix in prefixes:
-            if prefix in header:
-                return prefix, header.partition(prefix)[-1].strip()
+        scheme, _, credentials = header.partition(" ")
+        if scheme in prefixes:
+            return scheme, credentials.strip()
     return None, header
