@@ -484,6 +484,42 @@ def test_credentials(app, capfd, auth_type, token, username, password):
         assert not hasattr(request.credentials, "_password")
 
 
+@pytest.mark.parametrize(
+    ("header", "auth_type", "token"),
+    [
+        ("Bearer abcBasicxyz", "Bearer", "abcBasicxyz"),
+        ("Token xBearery", "Token", "xBearery"),
+        ("Custom Bearer xyz", None, "Custom Bearer xyz"),
+    ],
+)
+def test_credentials_prefix_inside_token(app, header, auth_type, token):
+    @app.route("/")
+    async def handler(request):
+        return text("OK")
+
+    request, _ = app.test_client.get("/", headers={"Authorization": header})
+
+    assert request.credentials.auth_type == auth_type
+    assert request.credentials.token == token
+
+
+@pytest.mark.parametrize(
+    ("header", "token"),
+    [
+        ("Token xBearery", "xBearery"),
+        ("Custom Bearer xyz", "Custom Bearer xyz"),
+    ],
+)
+def test_token_prefix_inside_token(app, header, token):
+    @app.route("/")
+    async def handler(request):
+        return text("OK")
+
+    request, _ = app.test_client.get("/", headers={"Authorization": header})
+
+    assert request.token == token
+
+
 def test_content_type(app):
     @app.route("/")
     async def handler(request):
