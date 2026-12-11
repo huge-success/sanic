@@ -7,7 +7,7 @@ from os import path
 from pathlib import PurePath
 from time import time
 from typing import Any, AnyStr, Callable
-from urllib.parse import quote_plus
+from urllib.parse import quote, quote_plus
 
 from sanic.compat import Header, open_async, stat_async
 from sanic.constants import DEFAULT_HTTP_CONTENT_TYPE
@@ -320,8 +320,18 @@ def redirect(
     """  # noqa: E501
     headers = headers or {}
 
-    # URL Quote the URL before redirecting
-    safe_to = quote_plus(to, safe=":/%#?&=@[]!$&'()*+,;")
+    # URL Quote the URL before redirecting. Spaces in the path and
+    # fragment must be encoded as %20, since a literal + in a path is a
+    # different resource. In the query string, + is the conventional
+    # encoding for a space, matching how browsers serialize URLs.
+    safe = ":/%#?&=@[]!$&'()*+,;"
+    before_fragment, fragment_separator, fragment = to.partition("#")
+    url_path, query_separator, query = before_fragment.partition("?")
+    safe_to = quote(url_path, safe=safe)
+    if query_separator:
+        safe_to += query_separator + quote_plus(query, safe=safe)
+    if fragment_separator:
+        safe_to += fragment_separator + quote(fragment, safe=safe)
 
     # According to RFC 7231, a relative URI is now permitted.
     headers["Location"] = safe_to
