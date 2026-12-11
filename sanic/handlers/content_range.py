@@ -60,8 +60,10 @@ class ContentRangeHandler(Range):
         else:
             if self.start is None:
                 # this case represents `Content-Range: bytes -5`
-                self.start = self.total - self.end
+                self.start = max(self.total - self.end, 0)
                 self.end = self.total - 1
+            else:
+                self.end = min(self.end, self.total - 1)
         if self.start > self.end:
             raise RangeNotSatisfiable(
                 "Invalid for Content Range parameters", self

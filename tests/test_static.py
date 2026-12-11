@@ -309,6 +309,37 @@ def test_static_content_range_back(app, file_name, static_file_directory):
     assert response.body == static_content
 
 
+@pytest.mark.parametrize(
+    "range_header,start",
+    [
+        ("bytes=-100000", 0),
+        ("bytes=0-100000", 0),
+        ("bytes=12-100000", 12),
+    ],
+)
+@pytest.mark.parametrize("file_name", ["test.file", "decode me.txt"])
+def test_static_content_range_beyond_file_size(
+    app, file_name, static_file_directory, range_header, start
+):
+    app.static(
+        "/testing.file",
+        get_file_path(static_file_directory, file_name),
+        use_content_range=True,
+    )
+
+    headers = {"Range": range_header}
+    request, response = app.test_client.get("/testing.file", headers=headers)
+    content = bytes(get_file_content(static_file_directory, file_name))
+    total = len(content)
+    assert response.status == 206
+    assert (
+        response.headers["Content-Range"]
+        == f"bytes {start}-{total - 1}/{total}"
+    )
+    assert int(response.headers["Content-Length"]) == total - start
+    assert response.body == content[start:]
+
+
 @pytest.mark.parametrize("use_modified_since", [True, False])
 @pytest.mark.parametrize("file_name", ["test.file", "decode me.txt"])
 def test_static_content_range_empty(
