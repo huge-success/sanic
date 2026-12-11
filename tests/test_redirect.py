@@ -133,3 +133,42 @@ def test_redirect_with_params(app, test_str):
     assert response.status == 200
 
     assert response.body == b"OK"
+
+
+@pytest.mark.parametrize(
+    "to,expected",
+    [
+        # Spaces in the path are %20, not +, so the redirect reaches the
+        # intended resource instead of a different one with a literal +.
+        ("/documents/meeting notes", "/documents/meeting%20notes"),
+        # Already encoded targets and literal plus signs stay intact.
+        ("/documents/meeting%20notes", "/documents/meeting%20notes"),
+        ("/a+b", "/a+b"),
+        # Spaces in the query string keep the conventional + encoding,
+        # and a literal + in the query is preserved.
+        ("/search?q=a b&x=1+2", "/search?q=a+b&x=1+2"),
+        # Path, query, and fragment in one target.
+        (
+            "/documents/meeting notes?q=a b#part one",
+            "/documents/meeting%20notes?q=a+b#part%20one",
+        ),
+        # A ? inside the fragment does not start a query string.
+        ("/a b#x?y z", "/a%20b#x?y%20z"),
+        # Absolute URLs and non-ASCII characters.
+        (
+            "https://example.com/ä ö?q=ä ö",
+            "https://example.com/%C3%A4%20%C3%B6?q=%C3%A4+%C3%B6",
+        ),
+        # Control characters are still percent-encoded, so the Location
+        # header cannot be split by an injected newline.
+        (
+            "/unsafe\ntest-header: test-value",
+            "/unsafe%0Atest-header:%20test-value",
+        ),
+    ],
+)
+def test_redirect_space_encoding(to, expected):
+    response = redirect(to)
+
+    assert response.status == 302
+    assert response.headers["Location"] == expected
