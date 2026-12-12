@@ -121,6 +121,30 @@ def test_custom_dumps_and_kwargs(json_app: Sanic):
     custom_dumps.assert_called_once_with(JSON_BODY, prry="platypus")
 
 
+def test_set_body_overrides_encoder_options_for_one_call() -> None:
+    response = JSONResponse(
+        {}, dumps=json.dumps, ensure_ascii=True, separators=(",", ":")
+    )
+    body = {"city": "Zürich"}
+    response.set_body(body, ensure_ascii=False)
+    assert response.body == '{"city":"Zürich"}'.encode()
+
+    response.set_body(body)
+    assert response.body == json_dumps(body).encode()
+
+
+def test_set_body_retries_with_default_encoder_option() -> None:
+    response = JSONResponse({"ok": True}, dumps=json.dumps)
+    body = {"items": {2, 1}}
+    with pytest.raises(TypeError):
+        response.set_body(body)
+    assert response.raw_body == {"ok": True}
+    assert response.body == json.dumps(response.raw_body).encode()
+
+    response.set_body(body, default=sorted)
+    assert json.loads(response.body) == {"items": [1, 2]}
+
+
 def test_override_dumps_and_kwargs(json_app: Sanic):
     custom_dumps_1 = Mock(return_value="custom1")
     custom_dumps_2 = Mock(return_value="custom2")
